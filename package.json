@@ -1,0 +1,42 @@
+{
+  "name": "my-finances",
+  "version": "1.0.0",
+  "description": "Personal finance tracker: transactions, budgets, and savings goals",
+  "main": "main.js",
+  "author": "Hayden Snodgrass",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac zip --universal"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.hayden.myfinances",
+    "productName": "My Finances",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "firebase-auth.js",
+      "firebase-config.js",
+      "firebase-sync.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.finance",
+      "icon": "assets/AppIcon.icns",
+      "identity": null,
+      "target": [
+        "zip"
+      ],
+      "artifactName": "My-Finances-mac.${ext}"
+    }
+  }
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>My Finances</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    .card {
+      width: 340px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px 28px;
+      text-align: center;
+    }
+    img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 12px; }
+    h1 { margin: 0 0 8px; font-size: 22px; text-align: center; }
+    form { text-align: left; }
+    p { margin: 0 0 16px; color: #94a3b8; font-size: 14px; line-height: 1.5; text-align: center; }
+    label { display: block; color: #94a3b8; font-size: 12px; margin: 0 0 6px; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+      font: inherit;
+      color: #e2e8f0;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      font: inherit;
+      font-weight: 600;
+      color: white;
+      background: #6366f1;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+    button.secondary { background: #273449; }
+    #passkey { width: 100%; margin: 0 0 16px; }
+    button.link { background: none; color: #94a3b8; font-weight: 400; text-decoration: underline; }
+    button:disabled { opacity: 0.6; cursor: default; }
+    #msg { min-height: 2.4em; margin: 14px 0 0; color: #f59e0b; font-size: 13px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="icon.png" alt="">
+    <h1>My Finances</h1>
+    <p id="lead">Sign in to open your finances. Each account keeps its own data.</p>
+    <button id="passkey" type="button">Sign in with passkey</button>
+    <form id="account-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="6" required>
+      <div class="actions">
+        <button id="sign-in" type="submit">Sign in</button>
+        <button id="create" class="secondary" type="button">Create account</button>
+        <button id="keep" class="secondary" type="button" hidden>Create account and keep this device’s data</button>
+        <button id="reset" class="link" type="button">Forgot password</button>
+      </div>
+    </form>
+    <p id="msg"></p>
+  </div>
+  <script src="account.js"></script>
+</body>
+</html>

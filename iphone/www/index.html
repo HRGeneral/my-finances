@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: ionic:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://finances-20c47-default-rtdb.firebaseio.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+  <title>My Finances</title>
+  <link rel="apple-touch-icon" href="icon.png">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    .card {
+      width: min(340px, calc(100vw - 48px));
+      text-align: center;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px 28px;
+    }
+    img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 12px; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 16px; color: #94a3b8; font-size: 14px; line-height: 1.5; }
+    label { display: block; text-align: left; color: #94a3b8; font-size: 12px; margin: 0 0 6px; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 12px;
+      font: inherit;
+      color: #e2e8f0;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    #pin-form { display: none; text-align: left; margin-top: 16px; }
+    #pin-form input { letter-spacing: 0.3em; text-align: center; }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      font: inherit;
+      font-weight: 600;
+      color: white;
+      background: #6366f1;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+    button.secondary { background: #273449; }
+    #passkey { width: 100%; margin: 0 0 16px; }
+    button.link { background: none; color: #94a3b8; font-weight: 400; text-decoration: underline; }
+    button:disabled { opacity: 0.6; }
+    #msg { min-height: 2.4em; margin-top: 14px; color: #f59e0b; font-size: 13px; }
+    #account { display: none; text-align: left; }
+    #account h1, #account p { text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card" id="unlock-card">
+    <img src="icon.png" alt="">
+    <h1>My Finances</h1>
+    <p id="unlock-lead">Use Face ID to open your finances.</p>
+    <button id="retry" type="button">Unlock</button>
+    <form id="pin-form">
+      <label for="pin">PIN</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" required>
+      <div id="confirm-wrap" hidden>
+        <label for="confirm">Confirm PIN</label>
+        <input id="confirm" type="password" inputmode="numeric" autocomplete="off" maxlength="6">
+      </div>
+      <button id="pin-submit" type="submit">Unlock</button>
+    </form>
+    <p id="unlock-msg"></p>
+  </div>
+  <div class="card" id="account">
+    <img src="icon.png" alt="">
+    <h1>My Finances</h1>
+    <p id="lead">Sign in to open your finances. Each account keeps its own data.</p>
+    <button id="passkey" type="button">Sign in with passkey</button>
+    <form id="account-form">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="6" required>
+      <div class="actions">
+        <button id="sign-in" type="submit">Sign in</button>
+        <button id="create" class="secondary" type="button">Create account</button>
+        <button id="keep" class="secondary" type="button" hidden>Create account and keep this device’s data</button>
+        <button id="reset" class="link" type="button">Forgot password</button>
+      </div>
+    </form>
+    <p id="msg"></p>
+  </div>
+  <script src="store.js"></script>
+  <script>
+    const retry = document.querySelector('#retry');
+    const unlockMsg = document.querySelector('#unlock-msg');
+    const unlockLead = document.querySelector('#unlock-lead');
+    const pinForm = document.querySelector('#pin-form');
+    const pin = document.querySelector('#pin');
+    const confirmWrap = document.querySelector('#confirm-wrap');
+    const confirm = document.querySelector('#confirm');
+    const pinSubmit = document.querySelector('#pin-submit');
+    const unlockCard = document.querySelector('#unlock-card');
+    const account = document.querySelector('#account');
+    const form = document.querySelector('#account-form');
+    const email = document.querySelector('#email');
+    const password = document.querySelector('#password');
+    const lead = document.querySelector('#lead');
+    const keep = document.querySelector('#keep');
+    const msg = document.querySelector('#msg');
+    const buttons = [...account.querySelectorAll('button')];
+
+    function setBusy(busy) {
+      buttons.forEach((button) => { button.disabled = busy; });
+    }
+
+    async function showAccount() {
+      unlockCard.style.display = 'none';
+      account.style.display = 'block';
+      const status = await window.api.accountStatus();
+      if (status.signedIn) {
+        location.replace('app.html');
+        return;
+      }
+      if (status.canKeepDeviceData) {
+        lead.textContent = 'Create an account to keep the finances already on this device. Signing in opens a different account instead.';
+        keep.hidden = false;
+      }
+    }
+
+    function showPin(hasPin, keepFaceId) {
+      retry.hidden = !keepFaceId;
+      pinForm.style.display = 'block';
+      unlockLead.textContent = keepFaceId
+        ? 'Use Face ID or enter your PIN to open your finances.'
+        : hasPin
+          ? 'Enter your PIN to open your finances.'
+          : 'This iPhone has no Face ID. Create a quick PIN to open your finances.';
+      confirmWrap.hidden = hasPin;
+      confirm.required = !hasPin;
+      pinSubmit.textContent = hasPin ? 'Unlock' : 'Save PIN';
+    }
+
+    async function tryUnlock() {
+      retry.disabled = true;
+      unlockMsg.textContent = 'Waiting for Face ID…';
+      const result = await window.api.unlock();
+      if (result.ok) {
+        await showAccount();
+        return;
+      }
+      retry.disabled = false;
+      if (result.needsPin) {
+        showPin(result.hasPin);
+        unlockMsg.textContent = '';
+        return;
+      }
+      if (result.hasPin) showPin(true, true);
+      unlockMsg.textContent = result.unavailable
+        ? result.error
+        : 'Face ID is required. Try again to open My Finances.';
+    }
+
+    async function run(action) {
+      setBusy(true);
+      msg.textContent = '';
+      try {
+        await action();
+        location.replace('app.html');
+      } catch (err) {
+        msg.textContent = err.message;
+        setBusy(false);
+      }
+    }
+
+    retry.addEventListener('click', tryUnlock);
+    pinForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      pinSubmit.disabled = true;
+      unlockMsg.textContent = '';
+      try {
+        const creating = !confirmWrap.hidden;
+        const result = creating
+          ? await window.api.setPin(pin.value, confirm.value)
+          : await window.api.unlockPin(pin.value);
+        if (result?.ok) {
+          await showAccount();
+          return;
+        }
+        unlockMsg.textContent = result?.error || 'That PIN is incorrect.';
+      } catch (err) {
+        unlockMsg.textContent = err.message;
+      }
+      pinSubmit.disabled = false;
+      pin.select();
+    });
+    document.querySelector('#passkey').addEventListener('click', () => {
+      run(() => window.api.signInPasskey(email.value));
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      run(() => window.api.signIn(email.value, password.value));
+    });
+    document.querySelector('#create').addEventListener('click', () => {
+      run(() => window.api.signUp(email.value, password.value));
+    });
+    keep.addEventListener('click', () => {
+      run(() => window.api.linkAccount(email.value, password.value));
+    });
+    document.querySelector('#reset').addEventListener('click', async () => {
+      setBusy(true);
+      msg.textContent = '';
+      try {
+        await window.api.resetPassword(email.value);
+        msg.textContent = 'If that email has an account, a reset link is on the way.';
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+      setBusy(false);
+    });
+    window.api.unlockStatus().then((status) => {
+      if (status.skip) {
+        showAccount();
+        return;
+      }
+      if (!status.faceId) {
+        showPin(status.hasPin);
+        return;
+      }
+      if (status.hasPin) showPin(true, true);
+      tryUnlock();
+    }).catch(() => tryUnlock());
+  </script>
+</body>
+</html>

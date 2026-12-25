@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-electron
+release
+.DS_Store
+*.log
+.vercel
+website/.vercel
+iphone/www/firebase-session.json
+iphone/www/firebase-session.js
+iphone/ios/App/App/public/firebase-session.json
+iphone/ios/App/App/public/firebase-session.js

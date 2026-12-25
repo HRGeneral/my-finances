@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: ionic:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://finances-20c47-default-rtdb.firebaseio.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+  <title>My Finances</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="apple-touch-icon" href="icon.png">
+</head>
+<body>
+  <header class="topbar">
+    <h1>My Finances</h1>
+    <div class="unassigned-box" id="unassigned-box">
+      <span>Unassigned money</span>
+      <strong id="unassigned-amount"></strong>
+      <small id="unassigned-hint"></small>
+    </div>
+  </header>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view active">
+      <header class="view-header">
+        <h2>Dashboard</h2>
+        <input type="month" id="month-picker">
+      </header>
+      <div class="cards">
+        <div class="card"><span>Income</span><strong id="sum-income" class="pos"></strong></div>
+        <div class="card"><span>Expenses</span><strong id="sum-expense" class="neg"></strong></div>
+        <div class="card"><span>Net saved</span><strong id="sum-net"></strong></div>
+        <div class="card"><span>Savings rate</span><strong id="sum-rate"></strong></div>
+      </div>
+      <div class="panel">
+        <h3>Where your money is (all time)</h3>
+        <div class="money-flow">
+          <div><span>Cash on hand</span><strong id="flow-cash"></strong><small>income − expenses</small></div>
+          <div class="op">=</div>
+          <div><span>In buckets</span><strong id="flow-buckets"></strong></div>
+          <div class="op">+</div>
+          <div><span>In savings</span><strong id="flow-savings"></strong></div>
+          <div class="op">+</div>
+          <div><span>Unassigned</span><strong id="flow-available"></strong></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Income vs expenses (last 6 months)</h3>
+          <canvas id="trend-chart"></canvas>
+          <div class="legend"><span class="dot pos-bg"></span>Income <span class="dot neg-bg"></span>Expenses</div>
+        </div>
+        <div class="panel">
+          <h3>Spending by category</h3>
+          <div id="category-breakdown"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Buckets</h3>
+        <div id="dash-buckets"></div>
+      </div>
+      <div class="panel">
+        <h3>Savings</h3>
+        <div id="dash-savings"></div>
+      </div>
+    </section>
+
+    <!-- Transactions -->
+    <section id="view-transactions" class="view">
+      <header class="view-header"><h2>Transactions</h2></header>
+      <form id="tx-form" class="panel form-row">
+        <select id="tx-type">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+        <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="Amount" required>
+        <select id="tx-category"></select>
+        <input type="date" id="tx-date" required>
+        <input type="text" id="tx-note" placeholder="Note (optional)">
+        <select id="tx-bucket" title="Paid from" hidden></select>
+        <label class="check-label" id="tx-split-label" hidden>
+          <input type="checkbox" id="tx-split"> Split into buckets
+        </label>
+        <label class="check-label" id="tx-split-savings-label" hidden>
+          <input type="checkbox" id="tx-split-savings"> Split into savings
+        </label>
+        <button type="submit">Add</button>
+      </form>
+      <div class="panel">
+        <div class="form-row filters">
+          <input type="search" id="tx-search" placeholder="Search category or note">
+          <select id="tx-filter-type">
+            <option value="">All types</option>
+            <option value="income">Income</option>
+            <option value="expense">Expenses</option>
+          </select>
+          <input type="month" id="tx-filter-month">
+          <button type="button" class="danger-btn" id="tx-delete-selected" hidden></button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="check-col"><input type="checkbox" id="tx-select-all" title="Select all shown"></th>
+              <th>Date</th><th>Category</th><th>Note</th><th class="num">Amount</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tx-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Budgets -->
+    <section id="view-budgets" class="view">
+      <header class="view-header"><h2>Monthly budgets</h2></header>
+      <form id="budget-form" class="panel form-row">
+        <select id="budget-category"></select>
+        <input type="number" id="budget-limit" step="0.01" min="0" placeholder="Monthly limit" required>
+        <button type="submit">Set budget</button>
+      </form>
+      <div class="panel">
+        <h3 id="budget-month-label"></h3>
+        <div id="budget-list"></div>
+      </div>
+    </section>
+
+    <!-- Buckets -->
+    <section id="view-buckets" class="view">
+      <header class="view-header">
+        <h2>Buckets</h2>
+        <span class="muted" id="bucket-total"></span>
+      </header>
+      <form id="bucket-form" class="panel form-row">
+        <input type="text" id="bucket-name" placeholder="Bucket name (e.g. Bills, Fun money, Car repairs)" required>
+        <input type="number" id="bucket-percent" step="0.1" min="0" max="100" placeholder="% of income (optional)">
+        <input type="number" id="bucket-target" step="0.01" min="0.01" placeholder="Goal amount (optional)">
+        <input type="date" id="bucket-deadline" title="Goal date (optional)">
+        <button type="submit">Add bucket</button>
+      </form>
+      <div class="grid-2">
+        <form id="split-form" class="panel">
+          <h3>Split unassigned money across buckets</h3>
+          <div id="split-buckets" class="split-buckets"></div>
+          <div class="form-row">
+            <input type="number" id="split-amount" step="0.01" min="0.01" placeholder="Amount" required>
+            <button type="submit">Split</button>
+          </div>
+          <p class="muted small" id="split-available"></p>
+          <p class="muted small" id="split-percent"></p>
+          <p class="small pos" id="split-summary"></p>
+        </form>
+        <form id="transfer-form" class="panel">
+          <h3>Move money between buckets</h3>
+          <div class="form-row">
+            <select id="transfer-from" title="From"></select>
+            <span class="muted">to</span>
+            <select id="transfer-to" title="To"></select>
+            <input type="number" id="transfer-amount" step="0.01" min="0.01" placeholder="Amount" required>
+            <button type="submit">Move</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel">
+        <h3>Try a split <span class="muted inline-note">preview only — uses the buckets ticked in the Split box, nothing is saved</span></h3>
+        <input type="number" id="preview-amount" step="0.01" min="0" placeholder="Enter any amount to see how it would split">
+        <div id="split-preview"></div>
+      </div>
+      <div id="bucket-list" class="goal-grid"></div>
+    </section>
+
+    <!-- Savings -->
+    <section id="view-savings" class="view">
+      <header class="view-header">
+        <h2>Savings</h2>
+        <span class="muted" id="savings-total"></span>
+      </header>
+      <p class="savings-intro">Savings is meant to stay saved. Put money in, leave it there, and only take it out if you really need to.</p>
+      <form id="savings-form" class="panel form-row">
+        <input type="text" id="savings-name" placeholder="Savings name (e.g. Emergency, Car, Future)" required>
+        <input type="number" id="savings-percent" step="0.1" min="0" max="100" placeholder="% of income (optional)">
+        <input type="number" id="savings-target" step="0.01" min="0.01" placeholder="Goal amount (optional)">
+        <input type="date" id="savings-deadline" title="Goal date (optional)">
+        <button type="submit">Add savings</button>
+      </form>
+      <form id="savings-split-form" class="panel">
+        <h3>Split unassigned money across savings</h3>
+        <div id="savings-split-jars" class="split-buckets"></div>
+        <div class="form-row">
+          <input type="number" id="savings-split-amount" step="0.01" min="0.01" placeholder="Amount" required>
+          <button type="submit">Split</button>
+        </div>
+        <p class="muted small" id="savings-split-available"></p>
+        <p class="muted small" id="savings-split-percent"></p>
+        <p class="small pos" id="savings-split-summary"></p>
+      </form>
+      <div class="panel">
+        <h3>Try a split <span class="muted inline-note">preview only — uses the savings ticked in the Split box, nothing is saved</span></h3>
+        <input type="number" id="savings-preview-amount" step="0.01" min="0" placeholder="Enter any amount to see how it would split">
+        <div id="savings-split-preview"></div>
+      </div>
+      <div id="savings-list" class="goal-grid"></div>
+    </section>
+
+    <section id="view-calculator" class="view">
+      <header class="view-header">
+        <h2>Calculator</h2>
+      </header>
+      <div class="panel calculator">
+        <button type="button" id="calc-display" class="calc-display" title="Click to copy">0</button>
+        <small id="calc-copied" class="calc-copied" hidden>Copied</small>
+        <div class="calc-keys">
+          <button type="button" class="secondary" data-calc="clear">C</button>
+          <button type="button" class="secondary" data-calc="sign">+/-</button>
+          <button type="button" class="secondary" data-calc="percent">%</button>
+          <button type="button" data-calc="op" data-op="/">÷</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="7">7</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="8">8</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="9">9</button>
+          <button type="button" data-calc="op" data-op="*">×</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="4">4</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="5">5</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="6">6</button>
+          <button type="button" data-calc="op" data-op="-">−</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="1">1</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="2">2</button>
+          <button type="button" class="secondary" data-calc="digit" data-digit="3">3</button>
+          <button type="button" data-calc="op" data-op="+">+</button>
+          <button type="button" class="secondary calc-zero" data-calc="digit" data-digit="0">0</button>
+          <button type="button" class="secondary" data-calc="dot">.</button>
+          <button type="button" data-calc="equals">=</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view">
+      <header class="view-header">
+        <h2>Settings</h2>
+      </header>
+      <div class="panel settings-panel">
+        <label class="field-label" for="currency">Currency</label>
+        <select id="currency">
+          <option>USD</option><option>EUR</option><option>GBP</option>
+          <option>CAD</option><option>AUD</option><option>JPY</option><option>MXN</option>
+        </select>
+        <button class="secondary" id="export-csv">Export CSV</button>
+        <button class="secondary" id="export-backup">Back up data</button>
+        <button class="secondary" id="import-backup">Restore backup</button>
+        <small id="account-email"></small>
+        <form id="email-form" class="settings-form">
+          <label class="field-label" for="new-email">New email</label>
+          <input id="new-email" type="email" autocomplete="email" required>
+          <label class="field-label" for="email-password">Current password</label>
+          <input id="email-password" type="password" autocomplete="current-password" required>
+          <button type="submit">Change email</button>
+        </form>
+        <form id="password-form" class="settings-form">
+          <label class="field-label" for="current-password">Current password</label>
+          <input id="current-password" type="password" autocomplete="current-password" required>
+          <label class="field-label" for="new-password">New password</label>
+          <input id="new-password" type="password" autocomplete="new-password" minlength="6" required>
+          <label class="field-label" for="confirm-password">Confirm new password</label>
+          <input id="confirm-password" type="password" autocomplete="new-password" minlength="6" required>
+          <button type="submit">Change password</button>
+        </form>
+        <small id="pin-status"></small>
+        <form id="pin-settings-form" class="settings-form">
+          <div id="current-pin-wrap" hidden>
+            <label class="field-label" for="current-pin">Current PIN</label>
+            <input id="current-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+          </div>
+          <label class="field-label" for="new-pin">PIN</label>
+          <input id="new-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+          <label class="field-label" for="confirm-pin">Confirm PIN</label>
+          <input id="confirm-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+          <button type="submit" id="pin-save">Add PIN</button>
+        </form>
+        <button class="secondary" id="remove-pin" type="button" hidden>Turn PIN off</button>
+        <small id="biometric-status"></small>
+        <button class="secondary" id="toggle-biometric" type="button">Turn Face ID off</button>
+        <small id="account-msg"></small>
+        <small id="passkey-status"></small>
+        <button class="secondary" id="add-passkey">Add a passkey</button>
+        <button class="secondary" id="remove-passkey" hidden>Remove passkey</button>
+        <button class="secondary" id="sign-out">Sign out</button>
+        <small id="sync-status">Saved on this iPhone</small>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+    <button class="nav-btn" data-view="transactions">Transactions</button>
+    <button class="nav-btn" data-view="budgets">Budgets</button>
+    <button class="nav-btn" data-view="buckets">Buckets</button>
+    <button class="nav-btn" data-view="savings">Savings</button>
+    <button class="nav-btn" data-view="calculator">Calculator</button>
+    <button class="nav-btn" data-view="settings">Settings</button>
+  </nav>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
